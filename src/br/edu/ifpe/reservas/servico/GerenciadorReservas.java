@@ -3,9 +3,9 @@ package br.edu.ifpe.reservas.servico;
 import br.edu.ifpe.reservas.excecao.ConflitoDeHorarioException;
 import br.edu.ifpe.reservas.excecao.RegraDeReservaException;
 import br.edu.ifpe.reservas.modelo.AreaDeCultivo;
+import br.edu.ifpe.reservas.modelo.IntervaloLivre;
 import br.edu.ifpe.reservas.modelo.Reserva;
 import br.edu.ifpe.reservas.modelo.ResumoOcupacao;
-import br.edu.ifpe.reservas.modelo.IntervaloLivre;
 
 import java.time.Duration;
 import java.time.LocalDate;
@@ -22,6 +22,7 @@ public class GerenciadorReservas {
     private final ArrayList<Reserva> reservas = new ArrayList<>();
     private int proximoNumero = 1;
 
+    // ---------- Cadastro e reservas ----------
 
     public void cadastrarArea(AreaDeCultivo area) throws RegraDeReservaException {
         if (area == null) {
@@ -33,15 +34,62 @@ public class GerenciadorReservas {
         areas.put(area.getCodigo(), area);
     }
 
+    // Encontra uma área pelo código, pelo nome ou pelo tipo, sem diferenciar maiúsculas de minúsculas
+    public AreaDeCultivo buscarArea(String texto) throws RegraDeReservaException {
+        if (texto == null || texto.isBlank()) {
+            throw new RegraDeReservaException("Informe a área (código, nome ou tipo).");
+        }
+        String procurado = texto.trim();
+
+        // 1) Pelo código: o caminho direto, com o HashMap
+        AreaDeCultivo porCodigo = areas.get(procurado.toUpperCase());
+        if (porCodigo != null) {
+            return porCodigo;
+        }
+
+        // 2) Pelo nome e 3) pelo tipo
+        List<AreaDeCultivo> porNome = new ArrayList<>();
+        List<AreaDeCultivo> porTipo = new ArrayList<>();
+        for (AreaDeCultivo area : listarAreas()) {
+            if (area.getNome().equalsIgnoreCase(procurado)) {
+                porNome.add(area);
+            }
+            if (area.tipo().equalsIgnoreCase(procurado)) {
+                porTipo.add(area);
+            }
+        }
+
+        if (porNome.size() == 1) {
+            return porNome.get(0);
+        }
+        if (porNome.size() > 1) {
+            throw areaAmbigua(procurado, porNome);
+        }
+        if (porTipo.size() == 1) {
+            return porTipo.get(0);
+        }
+        if (porTipo.size() > 1) {
+            throw areaAmbigua(procurado, porTipo);
+        }
+        throw new RegraDeReservaException("Área de cultivo não encontrada: " + procurado);
+    }
+
+    // Quando mais de uma área combina com o que foi digitado, o programa não adivinha: pede o código
+    private static RegraDeReservaException areaAmbigua(String procurado, List<AreaDeCultivo> encontradas) {
+        List<String> codigos = new ArrayList<>();
+        for (AreaDeCultivo area : encontradas) {
+            codigos.add(area.getCodigo());
+        }
+        return new RegraDeReservaException("\"" + procurado + "\" corresponde a mais de uma área ("
+                + String.join(", ", codigos) + "). Informe o código.");
+    }
+
     // "hoje" vem de fora (só o App chama LocalDate.now()), para as regras serem testáveis
-    public Reserva reservar(String codigoArea, String solicitante, LocalDate data,
-            LocalTime inicio, LocalTime fim, String finalidade, LocalDate hoje)
+    public Reserva reservar(String referenciaArea, String solicitante, LocalDate data,
+                            LocalTime inicio, LocalTime fim, String finalidade, LocalDate hoje)
             throws RegraDeReservaException, ConflitoDeHorarioException {
 
-        AreaDeCultivo area = areas.get(codigoArea);
-        if (area == null) {
-            throw new RegraDeReservaException("Área de cultivo não encontrada: " + codigoArea);
-        }
+        AreaDeCultivo area = buscarArea(referenciaArea);
 
         // O construtor valida textos, data, horários e fim depois do início
         Reserva nova = new Reserva(proximoNumero, area, solicitante, data, inicio, fim, finalidade);
@@ -106,32 +154,27 @@ public class GerenciadorReservas {
         return resultado;
     }
 
-    // Agenda de um dia, só de uma área
-    public List<Reserva> agendaDoDia(LocalDate data, String codigoArea) throws RegraDeReservaException {
-        if (!areas.containsKey(codigoArea)) {
-            throw new RegraDeReservaException("Área de cultivo não encontrada: " + codigoArea);
-        }
+    // Agenda de um dia, só de uma área (código, nome ou tipo)
+    public List<Reserva> agendaDoDia(LocalDate data, String referenciaArea) throws RegraDeReservaException {
+        AreaDeCultivo area = buscarArea(referenciaArea);
         List<Reserva> resultado = new ArrayList<>();
         for (Reserva r : agendaDoDia(data)) {
-            if (r.getArea().getCodigo().equals(codigoArea)) {
+            if (r.getArea().getCodigo().equals(area.getCodigo())) {
                 resultado.add(r);
             }
         }
         return resultado;
     }
 
-        // B4: intervalos sem reserva de uma área em um dia, dentro do horário de funcionamento dela
-    public List<IntervaloLivre> horariosLivres(LocalDate data, String codigoArea) throws RegraDeReservaException {
-        AreaDeCultivo area = areas.get(codigoArea);
-        if (area == null) {
-            throw new RegraDeReservaException("Área de cultivo não encontrada: " + codigoArea);
-        }
+    // B4: intervalos sem reserva de uma área em um dia, dentro do horário de funcionamento dela
+    public List<IntervaloLivre> horariosLivres(LocalDate data, String referenciaArea) throws RegraDeReservaException {
+        AreaDeCultivo area = buscarArea(referenciaArea);
 
         List<IntervaloLivre> livres = new ArrayList<>();
         LocalTime cursor = area.abertura(); // começa na abertura (polimorfismo)
 
         // A agenda do dia já vem ordenada por horário de início
-        for (Reserva r : agendaDoDia(data, codigoArea)) {
+        for (Reserva r : agendaDoDia(data, area.getCodigo())) {
             if (r.getInicio().isAfter(cursor)) {
                 livres.add(new IntervaloLivre(cursor, r.getInicio()));
             }
@@ -185,33 +228,7 @@ public class GerenciadorReservas {
         return resumos;
     }
 
-    // ---------- Apoio para o menu ----------
-
-    public List<AreaDeCultivo> listarAreas() {
-        List<AreaDeCultivo> lista = new ArrayList<>(areas.values());
-        lista.sort(Comparator.comparing(AreaDeCultivo::getCodigo));
-        return lista;
-    }
-
-    public int totalAreas() {
-        return areas.size();
-    }
-
-    public int totalReservas() {
-        return reservas.size();
-    }
-
-
-    private Reserva buscarReserva(int numero) throws RegraDeReservaException {
-        for (Reserva r : reservas) {
-            if (r.getNumero() == numero) {
-                return r;
-            }
-        }
-        throw new RegraDeReservaException("Reserva #" + numero + " não encontrada.");
-    }
-
-        // ---------- Persistência ----------
+    // ---------- Persistência ----------
 
     // Devolve as reservas em ordem de número (para gravar no arquivo)
     public List<Reserva> listarReservas() {
@@ -233,5 +250,32 @@ public class GerenciadorReservas {
                 proximoNumero = reserva.getNumero() + 1;
             }
         }
+    }
+
+    // ---------- Apoio para o menu ----------
+
+    public List<AreaDeCultivo> listarAreas() {
+        List<AreaDeCultivo> lista = new ArrayList<>(areas.values());
+        lista.sort(Comparator.comparing(AreaDeCultivo::getCodigo));
+        return lista;
+    }
+
+    public int totalAreas() {
+        return areas.size();
+    }
+
+    public int totalReservas() {
+        return reservas.size();
+    }
+
+    // ---------- Métodos internos ----------
+
+    private Reserva buscarReserva(int numero) throws RegraDeReservaException {
+        for (Reserva r : reservas) {
+            if (r.getNumero() == numero) {
+                return r;
+            }
+        }
+        throw new RegraDeReservaException("Reserva #" + numero + " não encontrada.");
     }
 }
