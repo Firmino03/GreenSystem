@@ -5,6 +5,7 @@ import br.edu.ifpe.reservas.excecao.RegraDeReservaException;
 import br.edu.ifpe.reservas.modelo.AreaDeCultivo;
 import br.edu.ifpe.reservas.modelo.Estufa;
 import br.edu.ifpe.reservas.modelo.Horta;
+import br.edu.ifpe.reservas.modelo.IntervaloLivre;
 import br.edu.ifpe.reservas.modelo.Reserva;
 import br.edu.ifpe.reservas.modelo.ResultadoImportacao;
 import br.edu.ifpe.reservas.modelo.ResumoOcupacao;
@@ -59,14 +60,15 @@ public class App {
                     case "5" -> mostrarAgenda();
                     case "6" -> mostrarConsultas();
                     case "7" -> importarReservas();
-                    case "8" -> {
+                    case "8" -> mostrarHorariosLivres();
+                    case "9" -> {
                         if (salvarDados()) {
                             System.out.println("Até logo!");
                             registrar("Programa encerrado");
                             rodando = false;
                         }
                     }
-                    default -> System.out.println("Opção inválida. Escolha de 1 a 8.");
+                    default -> System.out.println("Opção inválida. Escolha de 1 a 9.");
                 }
             } catch (RegraDeReservaException | ConflitoDeHorarioException
                      | IllegalArgumentException | IOException e) {
@@ -129,8 +131,9 @@ public class App {
         System.out.println("Hoje: " + Reserva.formatarData(LocalDate.now())
                 + " | Áreas: " + gerenciador.totalAreas()
                 + " | Reservas: " + gerenciador.totalReservas());
-        System.out.println("1. Cadastrar área  2. Listar áreas  3. Reservar  4. Cancelar");
-        System.out.println("5. Agenda do dia   6. Consultas     7. Importar CSV  8. Sair");
+        System.out.println("1. Cadastrar área   2. Listar áreas    3. Reservar  4. Cancelar");
+        System.out.println("5. Agenda do dia    6. Consultas       7. Importar CSV");
+        System.out.println("8. Horários livres  9. Sair");
         System.out.print("Opção: ");
     }
 
@@ -246,6 +249,27 @@ public class App {
                 + " importada(s), " + resultado.descartadas() + " descartada(s)");
     }
 
+    // B4: mostra os intervalos livres de uma área em um dia
+    private static void mostrarHorariosLivres() throws RegraDeReservaException {
+        listarAreas();
+        String codigo = lerTexto("Área (código): ").toUpperCase();
+        LocalDate data = Reserva.converterData(lerTexto("Data (dd/MM/yyyy): "));
+
+        List<IntervaloLivre> livres = gerenciador.horariosLivres(data, codigo);
+        registrar("Horários livres consultados: " + codigo + " em " + Reserva.formatarData(data));
+
+        if (livres.isEmpty()) {
+            System.out.println("Nenhum horário livre nesse dia.");
+            return;
+        }
+        System.out.println("Horários livres de " + codigo + " em " + Reserva.formatarData(data) + ":");
+        for (IntervaloLivre intervalo : livres) {
+            System.out.println("  " + Reserva.formatarHora(intervalo.inicio())
+                    + "-" + Reserva.formatarHora(intervalo.fim())
+                    + " (" + Reserva.formatarDuracao(intervalo.duracao()) + ")");
+        }
+    }
+
     // ---------- Leitura de dados ----------
 
     private static String lerTexto(String mensagem) {
@@ -280,6 +304,7 @@ public class App {
                 + " | " + r.getSolicitante() + " | " + r.getFinalidade();
     }
 
+    // ---------- Áreas de exemplo (só na primeira vez) ----------
 
     private static void carregarAreasDeExemplo() {
         try {
