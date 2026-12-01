@@ -5,6 +5,7 @@ import br.edu.ifpe.reservas.excecao.RegraDeReservaException;
 import br.edu.ifpe.reservas.modelo.AreaDeCultivo;
 import br.edu.ifpe.reservas.modelo.Reserva;
 import br.edu.ifpe.reservas.modelo.ResumoOcupacao;
+import br.edu.ifpe.reservas.modelo.IntervaloLivre;
 
 import java.time.Duration;
 import java.time.LocalDate;
@@ -117,6 +118,32 @@ public class GerenciadorReservas {
             }
         }
         return resultado;
+    }
+
+        // B4: intervalos sem reserva de uma área em um dia, dentro do horário de funcionamento dela
+    public List<IntervaloLivre> horariosLivres(LocalDate data, String codigoArea) throws RegraDeReservaException {
+        AreaDeCultivo area = areas.get(codigoArea);
+        if (area == null) {
+            throw new RegraDeReservaException("Área de cultivo não encontrada: " + codigoArea);
+        }
+
+        List<IntervaloLivre> livres = new ArrayList<>();
+        LocalTime cursor = area.abertura(); // começa na abertura (polimorfismo)
+
+        // A agenda do dia já vem ordenada por horário de início
+        for (Reserva r : agendaDoDia(data, codigoArea)) {
+            if (r.getInicio().isAfter(cursor)) {
+                livres.add(new IntervaloLivre(cursor, r.getInicio()));
+            }
+            if (r.getFim().isAfter(cursor)) {
+                cursor = r.getFim();
+            }
+        }
+
+        if (cursor.isBefore(area.fechamento())) {
+            livres.add(new IntervaloLivre(cursor, area.fechamento()));
+        }
+        return livres;
     }
 
     // Total reservado por área: código -> Duration (HashMap, RT8)
