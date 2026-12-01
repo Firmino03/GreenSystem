@@ -45,7 +45,7 @@ public class App {
         while (rodando) {
             mostrarMenu();
             if (!teclado.hasNextLine()) {
-                salvarDados(); // entrada encerrada (Ctrl+D)
+                salvarDados(); 
                 registrar("Entrada encerrada");
                 break;
             }
