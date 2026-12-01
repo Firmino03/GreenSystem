@@ -95,6 +95,10 @@ public class Reserva implements Exportavel {
         }
     }
 
+    public static String formatarDuracao(Duration duracao) {
+        return duracao.toHours() + "h" + String.format("%02d", duracao.toMinutesPart());
+    }
+
     public static String formatarData(LocalDate data) {
         return data.format(SAIDA_DATA);
     }
