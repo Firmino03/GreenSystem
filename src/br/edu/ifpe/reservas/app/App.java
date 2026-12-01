@@ -171,16 +171,16 @@ public class App {
 
     private static void reservar() throws RegraDeReservaException, ConflitoDeHorarioException {
         listarAreas();
-        String codigo = lerTexto("Área (código): ").toUpperCase();
+        String area = lerTexto("Área (código, nome ou tipo): ");
         String solicitante = lerTexto("Solicitante: ");
         LocalDate data = Reserva.converterData(lerTexto("Data (dd/MM/yyyy): "));
         LocalTime inicio = Reserva.converterHora(lerTexto("Início (HH:mm): "));
         LocalTime fim = Reserva.converterHora(lerTexto("Fim (HH:mm): "));
         String finalidade = lerTexto("Finalidade: ");
 
-        Reserva reserva = gerenciador.reservar(codigo, solicitante, data, inicio, fim, finalidade, LocalDate.now());
+        Reserva reserva = gerenciador.reservar(area, solicitante, data, inicio, fim, finalidade, LocalDate.now());
         System.out.println("Reserva confirmada: " + descreverReserva(reserva));
-        registrar("Reserva criada: #" + reserva.getNumero() + " " + codigo + " em "
+        registrar("Reserva criada: #" + reserva.getNumero() + " " + reserva.getArea().getCodigo() + " em "
                 + Reserva.formatarData(data) + " " + Reserva.formatarHora(inicio)
                 + "-" + Reserva.formatarHora(fim));
     }
@@ -194,15 +194,21 @@ public class App {
 
     private static void mostrarAgenda() throws RegraDeReservaException {
         LocalDate data = Reserva.converterData(lerTexto("Data (dd/MM/yyyy): "));
-        String codigo = lerTexto("Área (código, ou Enter para todas): ").toUpperCase();
+        String referencia = lerTexto("Área (código, nome ou tipo, ou Enter para todas): ");
 
-        // Usa o método sobrecarregado: com ou sem o código da área
-        List<Reserva> agenda = codigo.isEmpty()
-                ? gerenciador.agendaDoDia(data)
-                : gerenciador.agendaDoDia(data, codigo);
-
-        registrar("Agenda consultada: " + Reserva.formatarData(data)
-                + (codigo.isEmpty() ? " (todas as áreas)" : " (" + codigo + ")"));
+        // Usa o método sobrecarregado: com ou sem a área
+        List<Reserva> agenda;
+        String descricaoArea;
+        if (referencia.isEmpty()) {
+            agenda = gerenciador.agendaDoDia(data);
+            descricaoArea = "todas as áreas";
+        } else {
+            AreaDeCultivo area = gerenciador.buscarArea(referencia);
+            agenda = gerenciador.agendaDoDia(data, area.getCodigo());
+            descricaoArea = area.getCodigo();
+        }
+        
+        registrar("Agenda consultada: " + Reserva.formatarData(data) + " (" + descricaoArea + ")");
 
         if (agenda.isEmpty()) {
             System.out.println("Nenhuma reserva nesse dia.");
@@ -249,20 +255,20 @@ public class App {
                 + " importada(s), " + resultado.descartadas() + " descartada(s)");
     }
 
-    // B4: mostra os intervalos livres de uma área em um dia
+ // B4: mostra os intervalos livres de uma área em um dia
     private static void mostrarHorariosLivres() throws RegraDeReservaException {
         listarAreas();
-        String codigo = lerTexto("Área (código): ").toUpperCase();
+        AreaDeCultivo area = gerenciador.buscarArea(lerTexto("Área (código, nome ou tipo): "));
         LocalDate data = Reserva.converterData(lerTexto("Data (dd/MM/yyyy): "));
 
-        List<IntervaloLivre> livres = gerenciador.horariosLivres(data, codigo);
-        registrar("Horários livres consultados: " + codigo + " em " + Reserva.formatarData(data));
+        List<IntervaloLivre> livres = gerenciador.horariosLivres(data, area.getCodigo());
+        registrar("Horários livres consultados: " + area.getCodigo() + " em " + Reserva.formatarData(data));
 
         if (livres.isEmpty()) {
             System.out.println("Nenhum horário livre nesse dia.");
             return;
         }
-        System.out.println("Horários livres de " + codigo + " em " + Reserva.formatarData(data) + ":");
+        System.out.println("Horários livres de " + area.getNome() + " em " + Reserva.formatarData(data) + ":");
         for (IntervaloLivre intervalo : livres) {
             System.out.println("  " + Reserva.formatarHora(intervalo.inicio())
                     + "-" + Reserva.formatarHora(intervalo.fim())
