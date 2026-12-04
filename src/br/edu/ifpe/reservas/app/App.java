@@ -14,7 +14,10 @@ import br.edu.ifpe.reservas.persistencia.RegistroLog;
 import br.edu.ifpe.reservas.persistencia.RepositorioCsv;
 import br.edu.ifpe.reservas.servico.GerenciadorReservas;
 import br.edu.ifpe.reservas.servico.ImportadorReservas;
+import br.edu.ifpe.reservas.modelo.LinhaRelatorio;
+import br.edu.ifpe.reservas.persistencia.GravadorRelatorio;
 
+import java.time.YearMonth;
 import java.io.IOException;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
@@ -30,6 +33,7 @@ public class App {
     private static final ImportadorReservas importador = new ImportadorReservas(gerenciador);
     private static final RepositorioCsv repositorio = new RepositorioCsv(Path.of("dados"));
     private static final RegistroLog log = new RegistroLog(Path.of("log.txt"));
+    private static final GravadorRelatorio gravadorRelatorio = new GravadorRelatorio(Path.of("relatorios"));
 
     // Fica false se a leitura dos arquivos falhar: assim não sobrescrevemos o que está no disco
     private static boolean podeSalvar = true;
@@ -61,14 +65,15 @@ public class App {
                     case "6" -> mostrarConsultas();
                     case "7" -> importarReservas();
                     case "8" -> mostrarHorariosLivres();
-                    case "9" -> {
+                    case "9" -> gerarRelatorio();
+                    case "10" -> {
                         if (salvarDados()) {
                             System.out.println("Até logo!");
                             registrar("Programa encerrado");
                             rodando = false;
                         }
                     }
-                    default -> System.out.println("Opção inválida. Escolha de 1 a 9.");
+                    default -> System.out.println("Opção inválida. Escolha de 1 a 10.");
                 }
             } catch (RegraDeReservaException | ConflitoDeHorarioException
                      | IllegalArgumentException | IOException e) {
@@ -133,7 +138,7 @@ public class App {
                 + " | Reservas: " + gerenciador.totalReservas());
         System.out.println("1. Cadastrar área   2. Listar áreas    3. Reservar  4. Cancelar");
         System.out.println("5. Agenda do dia    6. Consultas       7. Importar CSV");
-        System.out.println("8. Horários livres  9. Sair");
+        System.out.println("8. Horários livres  9. Gerar relatório  10. Sair");
         System.out.print("Opção: ");
     }
 
@@ -274,6 +279,19 @@ public class App {
                     + "-" + Reserva.formatarHora(intervalo.fim())
                     + " (" + Reserva.formatarDuracao(intervalo.duracao()) + ")");
         }
+    }
+
+        // B1: gera o relatório de um mês em relatorios/AAAA-MM.txt
+    private static void gerarRelatorio() throws RegraDeReservaException, IOException {
+        YearMonth mes = Reserva.converterMes(lerTexto("Mês (MM/yyyy): "));
+        List<LinhaRelatorio> linhas = gerenciador.relatorioDoMes(mes);
+        Path arquivo = gravadorRelatorio.gravar(mes, linhas);
+
+        for (String linha : GravadorRelatorio.montarTexto(mes, linhas)) {
+            System.out.println("  " + linha);
+        }
+        System.out.println("Relatório gravado em " + arquivo);
+        registrar("Relatório mensal gerado: " + mes + " (" + arquivo + ")");
     }
 
     // ---------- Leitura de dados ----------
