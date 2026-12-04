@@ -6,7 +6,9 @@ import br.edu.ifpe.reservas.modelo.AreaDeCultivo;
 import br.edu.ifpe.reservas.modelo.IntervaloLivre;
 import br.edu.ifpe.reservas.modelo.Reserva;
 import br.edu.ifpe.reservas.modelo.ResumoOcupacao;
+import br.edu.ifpe.reservas.modelo.LinhaRelatorio;
 
+import java.time.YearMonth;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -228,6 +230,32 @@ public class GerenciadorReservas {
         return resumos;
     }
 
+        // B1: números de cada área em um mês (horas reservadas, quantidade e tempo disponível)
+    public List<LinhaRelatorio> relatorioDoMes(YearMonth mes) {
+        HashMap<String, Duration> reservadoPorArea = new HashMap<>();
+        HashMap<String, Integer> quantidadePorArea = new HashMap<>();
+
+        for (Reserva r : reservas) {
+            if (YearMonth.from(r.getData()).equals(mes)) {
+                String codigo = r.getArea().getCodigo();
+                reservadoPorArea.put(codigo,
+                        reservadoPorArea.getOrDefault(codigo, Duration.ZERO).plus(r.duracao()));
+                quantidadePorArea.put(codigo, quantidadePorArea.getOrDefault(codigo, 0) + 1);
+            }
+        }
+
+        List<LinhaRelatorio> linhas = new ArrayList<>();
+        for (AreaDeCultivo area : listarAreas()) {
+            Duration reservado = reservadoPorArea.getOrDefault(area.getCodigo(), Duration.ZERO);
+            int quantidade = quantidadePorArea.getOrDefault(area.getCodigo(), 0);
+            // Horas por dia (abertura até fechamento) vezes os dias do mês
+            Duration disponivel = Duration.between(area.abertura(), area.fechamento())
+                    .multipliedBy(mes.lengthOfMonth());
+            linhas.add(new LinhaRelatorio(area.getCodigo(), area.getNome(), quantidade, reservado, disponivel));
+        }
+        return linhas;
+    }
+    
     // ---------- Persistência ----------
 
     // Devolve as reservas em ordem de número (para gravar no arquivo)
