@@ -2,6 +2,7 @@ package br.edu.ifpe.reservas.modelo;
 
 import br.edu.ifpe.reservas.excecao.RegraDeReservaException;
 
+import java.time.YearMonth;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -20,6 +21,8 @@ public class Reserva implements Exportavel {
             DateTimeFormatter.ofPattern("H:mm").withResolverStyle(ResolverStyle.STRICT);
     private static final DateTimeFormatter SAIDA_DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final DateTimeFormatter SAIDA_HORA = DateTimeFormatter.ofPattern("HH:mm");
+    private static final DateTimeFormatter ENTRADA_MES =
+            DateTimeFormatter.ofPattern("M/uuuu").withResolverStyle(ResolverStyle.STRICT);
 
     private final int numero;
     // AreaDeCultivo é a superclasse de Horta, Estufa e Viveiro: por polimorfismo,
@@ -95,6 +98,18 @@ public class Reserva implements Exportavel {
         }
     }
 
+       // "11/2026" -> YearMonth (recusa meses que não existem, como 13/2026)
+    public static YearMonth converterMes(String texto) throws RegraDeReservaException {
+        if (texto == null || texto.isBlank()) {
+            throw new RegraDeReservaException("O mês não pode ser vazio.");
+        }
+        try {
+            return YearMonth.parse(texto.trim(), ENTRADA_MES);
+        } catch (DateTimeParseException e) {
+            throw new RegraDeReservaException("Mês inválido: use o formato MM/yyyy (por exemplo 11/2026).");
+        }
+    }
+    
     public static String formatarDuracao(Duration duracao) {
         return duracao.toHours() + "h" + String.format("%02d", duracao.toMinutesPart());
     }

@@ -61,4 +61,8 @@ public abstract class AreaDeCultivo implements Exportavel {
     public abstract LocalTime fechamento();
 
     public abstract int antecedenciaMinimaDias();
+
+    //o método abstrato tipo() é usado para retornar o tipo da área de cultivo,
+    // enquanto os métodos duracaoMaxima(), abertura(), fechamento() e antecedenciaMinimaDias() 
+    // são usados para retornar informações específicas sobre a área de cultivo, como a duração máxima da reserva
 }
