@@ -266,6 +266,8 @@ public class App {
         AreaDeCultivo area = gerenciador.buscarArea(lerTexto("Área (código, nome ou tipo): "));
         LocalDate data = Reserva.converterData(lerTexto("Data (dd/MM/yyyy): "));
 
+        //AreaDeCultivo area = gerenciador.buscarArea(referencia); 
+        // significa que 
         List<IntervaloLivre> livres = gerenciador.horariosLivres(data, area.getCodigo());
         registrar("Horários livres consultados: " + area.getCodigo() + " em " + Reserva.formatarData(data));
 
