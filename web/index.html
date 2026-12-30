@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Green System</title>
+<style>
+:root{--fundo:#f3f7f2;--papel:#fff;--tinta:#173321;--folha:#2e7d32;--broto:#cfe6b8;--terra:#8a4b2a;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--fundo:#0f1c13;--papel:#172a1d;--tinta:#e6f1e4;--folha:#7cc47f;--broto:#2d4a30;--terra:#e0a47f;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:960px;padding:24px 16px;background:var(--fundo);color:var(--tinta);font:16px/1.5 system-ui,sans-serif}
+h1{margin:0;color:var(--folha);font-size:2rem}h2{font-size:1.15rem;margin:32px 0 8px}
+input,select,button{font:inherit;padding:8px;border:1px solid var(--folha);border-radius:6px;background:var(--papel);color:var(--tinta)}
+button{cursor:pointer;background:var(--folha);color:var(--papel)}
+:focus-visible{outline:3px solid var(--terra)}
+.area{margin:16px 0}
+.faixa{position:relative;height:44px;background:var(--papel);border-radius:6px;overflow:hidden}
+.aberto,.faixa button{position:absolute;top:0;bottom:0}
+.aberto{background:var(--broto)}
+.faixa button{border:1px solid var(--papel);padding:0 4px;overflow:hidden;white-space:nowrap;font-size:.8rem}
+.eixo{display:flex;justify-content:space-between;font-size:.75rem}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+label{display:grid}
+#aviso{min-height:1.5em;font-weight:600;color:var(--terra)}
+pre{white-space:pre-wrap;background:var(--papel);padding:12px;border-radius:6px}
+.faixa button{padding:0;font-size:.65rem}
+form>button{align-self:end}
+</style>
+<h1>Green System</h1>
+<p>Reservas das áreas de cultivo do campus</p>
+<label style="max-width:200px">Dia <input type="date" id="data"></label>
+<p id="aviso" role="status"></p>
+<div id="agenda"></div>
+<div class="eixo"><span>06:00</span><span>13:00</span><span>20:00</span></div>
+
+<h2>Nova reserva</h2>
+<form id="nova">
+  <label>Área <select name="area"></select></label>
+  <label>Seu nome <input name="solicitante" required></label>
+  <label>Início <input type="time" name="inicio" required></label>
+  <label>Fim <input type="time" name="fim" required></label>
+  <label>Finalidade <input name="finalidade" required></label>
+  <button>Reservar</button>
+</form>
+
+<h2>Relatório do mês</h2>
+<input type="month" id="mes" aria-label="Mês"> <button id="gerar">Ver relatório</button>
+<pre id="relatorio" hidden></pre>
+
+<script>
+const $ = s => document.querySelector(s);
+const min = h => +h.slice(0,2) * 60 + +h.slice(3,5);
+const pos = m => (m - 360) / 840 * 100; // eixo de 06:00 a 20:00
+const criar = (tag, texto, classe) => Object.assign(document.createElement(tag), {textContent: texto || '', className: classe || ''});
+const posicionar = (el, a, b) => { el.style.left = pos(min(a)) + '%'; el.style.width = pos(min(b)) - pos(min(a)) + '%'; };
+
+async function api(url, dados) {
+  const r = await fetch(url, dados && {method: 'POST', headers: {'X-GreenSystem': '1'}, body: new URLSearchParams(dados)});
+  const corpo = await r.json();
+  if (!r.ok) throw new Error(corpo.texto);
+  return corpo;
+}
+const avisar = t => $('#aviso').textContent = t;
+
+async function carregar() {
+  const areas = await api('/api/dia?data=' + $('#data').value);
+  const select = $('#nova').area, escolhida = select.value;
+  $('#agenda').replaceChildren();
+  select.replaceChildren();
+  for (const a of areas) {
+    const bloco = criar('div', '', 'area'), faixa = criar('div', '', 'faixa'), aberto = criar('div', '', 'aberto');
+    bloco.append(criar('strong', a.nome),
+      criar('div', `${a.abre} às ${a.fecha}, até ${a.max} min, antecedência de ${a.antecedencia} dia(s)`), faixa);
+    posicionar(aberto, a.abre, a.fecha);
+    faixa.append(aberto);
+    for (const r of a.reservas) {
+      const b = criar('button', `${r.inicio} ${r.quem}`);
+      b.title = `#${r.numero} ${r.inicio}-${r.fim}, ${r.quem}: ${r.para}. Clique para cancelar.`;
+      posicionar(b, r.inicio, r.fim);
+      b.onclick = () => cancelar(r);
+      faixa.append(b);
+    }
+    $('#agenda').append(bloco);
+    select.add(new Option(a.nome, a.codigo));
+  }
+  if (escolhida) select.value = escolhida;
+  if (!areas.length) avisar('Nenhuma área cadastrada. Cadastre pelo menu do terminal e reinicie o servidor.');
+}
+
+// primeiro clique mostra os detalhes; o segundo confirma o cancelamento
+let marcada;
+async function cancelar(r) {
+  if (marcada !== r.numero) {
+    marcada = r.numero;
+    return avisar(`#${r.numero} ${r.inicio}-${r.fim}, ${r.quem}: ${r.para}. Clique de novo para cancelar.`);
+  }
+  try { avisar((await api('/api/cancelar', {numero: r.numero})).texto); await carregar(); }
+  catch (e) { avisar(e.message); }
+}
+
+$('#nova').onsubmit = async e => {
+  e.preventDefault();
+  try {
+    const dados = {...Object.fromEntries(new FormData(e.target)), data: $('#data').value};
+    avisar((await api('/api/reservar', dados)).texto);
+    await carregar();
+  } catch (erro) { avisar(erro.message); }
+};
+$('#gerar').onclick = async () => {
+  try {
+    $('#relatorio').textContent = (await api('/api/relatorio?mes=' + $('#mes').value)).texto;
+    $('#relatorio').hidden = false;
+  } catch (e) { avisar(e.message); }
+};
+
+const hoje = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+$('#data').value = hoje;
+$('#mes').value = hoje.slice(0, 7);
+$('#data').onchange = () => carregar().catch(e => avisar(e.message));
+carregar().catch(e => avisar(e.message));
+</script>
+</html>
