@@ -12,9 +12,6 @@ import java.time.format.ResolverStyle;
 
 public class Reserva implements Exportavel {
 
-    // STRICT recusa datas que não existem (31/02) e horas inválidas (24:00).
-    // Com STRICT o ano precisa ser "uuuu" (e não "yyyy").
-
     private static final DateTimeFormatter ENTRADA_DATA =
             DateTimeFormatter.ofPattern("d/M/uuuu").withResolverStyle(ResolverStyle.STRICT);
     private static final DateTimeFormatter ENTRADA_HORA =
@@ -23,6 +20,8 @@ public class Reserva implements Exportavel {
     private static final DateTimeFormatter SAIDA_HORA = DateTimeFormatter.ofPattern("HH:mm");
     private static final DateTimeFormatter ENTRADA_MES =
             DateTimeFormatter.ofPattern("M/uuuu").withResolverStyle(ResolverStyle.STRICT);
+    //os private static final DateTimeFormatter ENTRADA_DATA, ENTRADA_HORA, 
+    // SAIDA_DATA, SAIDA_HORA e ENTRADA_MES são usados para formatar e analisar datas e horas em diferentes formatos.
 
     private final int numero;
     // AreaDeCultivo é a superclasse de Horta, Estufa e Viveiro: por polimorfismo,
